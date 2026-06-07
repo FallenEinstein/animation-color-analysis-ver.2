@@ -1,0 +1,1301 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pixar — Color Analysis</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,300;0,400;0,500;0,700;0,800;0,900;1,300;1,700&family=Noto+Sans+KR:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --r: #e63946;
+      --y: #ffd166;
+      --b: #457b9d;
+      --dark: #07080f;
+      --surface: rgba(255,255,255,0.035);
+      --border: rgba(255,255,255,0.07);
+      --muted: rgba(255,255,255,0.3);
+      --mid: rgba(255,255,255,0.6);
+      --sidebar: 200px;
+    }
+
+    html, body { height: 100%; }
+
+    body {
+      font-family: 'Inter', 'Noto Sans KR', sans-serif;
+      background: var(--dark);
+      color: #fff;
+      display: flex;
+      overflow: hidden;
+    }
+
+    /* ── Canvas BG ── */
+    #bg { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+
+    /* ── Grain ── */
+    body::after {
+      content: '';
+      position: fixed; inset: 0; z-index: 1; pointer-events: none;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");
+    }
+
+    /* ══════════════ SIDEBAR ══════════════ */
+    .sidebar {
+      position: fixed; left: 0; top: 0; bottom: 0;
+      width: var(--sidebar);
+      background: rgba(7,8,15,0.92);
+      border-right: 1px solid var(--border);
+      backdrop-filter: blur(24px);
+      z-index: 50;
+      display: flex; flex-direction: column;
+      padding: 2rem 1.2rem;
+      gap: 0;
+    }
+
+    .back {
+      display: flex; align-items: center; gap: 0.5rem;
+      text-decoration: none; color: var(--muted);
+      font-size: 0.68rem; letter-spacing: 0.14em; text-transform: uppercase;
+      transition: color 0.2s; margin-bottom: 2rem;
+    }
+    .back:hover { color: #fff; }
+    .back svg { width: 12px; height: 12px; stroke: currentColor; fill: none; stroke-width: 2.5; }
+
+    .brand { margin-bottom: 2.5rem; padding-bottom: 1.5rem; border-bottom: 1px solid var(--border); }
+    .brand img { width: 90px; filter: brightness(0) invert(1); opacity: 0.8; display: block; margin-bottom: 0.5rem; }
+    .brand-sub { font-size: 0.58rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--muted); }
+
+    /* Filters */
+    .filter-label { font-size: 0.56rem; letter-spacing: 0.2em; text-transform: uppercase; color: var(--muted); margin-bottom: 0.75rem; }
+
+    .filters { display: flex; flex-direction: column; gap: 0.35rem; }
+
+    .f-btn { cursor: pointer; }
+    .f-btn input { display: none; }
+
+    .f-pill {
+      display: flex; align-items: center; gap: 0.6rem;
+      padding: 0.6rem 0.9rem;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      font-size: 0.75rem; color: var(--muted);
+      transition: all 0.22s ease;
+    }
+
+    .f-dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: currentColor; opacity: 0.35;
+      transition: all 0.22s; flex-shrink: 0;
+    }
+
+    .f-pill:hover { background: rgba(255,255,255,0.05); color: var(--mid); }
+    .f-btn input:checked + .f-pill { color: #fff; }
+
+    .f-btn[data-t="all"]        input:checked + .f-pill { background: rgba(255,255,255,0.07); border-color: rgba(255,255,255,0.2); }
+    .f-btn[data-t="external"]   input:checked + .f-pill { background: rgba(230,57,70,0.1); border-color: rgba(230,57,70,0.45); color: #ff9aa3; }
+    .f-btn[data-t="internal"]   input:checked + .f-pill { background: rgba(69,123,157,0.1); border-color: rgba(69,123,157,0.45); color: #8ec8e6; }
+    .f-btn[data-t="resolution"] input:checked + .f-pill { background: rgba(255,209,102,0.1); border-color: rgba(255,209,102,0.45); color: #ffd166; }
+
+    .f-btn[data-t="external"]   input:checked + .f-pill .f-dot { background: var(--r); opacity: 1; box-shadow: 0 0 6px var(--r); }
+    .f-btn[data-t="internal"]   input:checked + .f-pill .f-dot { background: var(--b); opacity: 1; box-shadow: 0 0 6px var(--b); }
+    .f-btn[data-t="resolution"] input:checked + .f-pill .f-dot { background: var(--y); opacity: 1; box-shadow: 0 0 6px var(--y); }
+
+    .sidebar-foot {
+      margin-top: auto;
+      padding-top: 1.5rem;
+      border-top: 1px solid var(--border);
+      display: flex; flex-direction: column; gap: 0.6rem;
+    }
+    .foot-row { display: flex; justify-content: space-between; }
+    .foot-k { font-size: 0.6rem; color: var(--muted); }
+    .foot-v { font-size: 0.68rem; font-weight: 600; color: var(--mid); }
+
+    /* ══════════════ MAIN ══════════════ */
+    .main {
+      margin-left: var(--sidebar);
+      flex: 1;
+      display: flex; flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+      position: relative; z-index: 2;
+    }
+
+    /* Header */
+    .top-bar {
+      display: flex; align-items: flex-end; justify-content: space-between;
+      padding: 2rem 2.5rem 1.5rem;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .top-title { display: flex; flex-direction: column; gap: 0.3rem; }
+
+    .top-title h1 {
+      font-size: clamp(1.5rem, 2.8vw, 2.2rem);
+      font-weight: 900;
+      letter-spacing: -0.03em;
+      line-height: 1;
+    }
+
+    .top-title h1 em {
+      font-style: normal;
+      background: linear-gradient(90deg, var(--r) 0%, var(--y) 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .top-title p { font-size: 0.72rem; color: var(--muted); margin-top: 0.4rem; }
+
+    /* axis legend */
+    .axis-legend { display: flex; gap: 1.5rem; align-items: center; }
+
+    .legend-item { display: flex; align-items: center; gap: 0.5rem; font-size: 0.65rem; color: var(--muted); }
+    .legend-dot { width: 9px; height: 9px; border-radius: 50%; }
+
+    /* ── Content area ── */
+    .content {
+      flex: 1;
+      display: flex;
+      overflow: hidden;
+    }
+
+    /* ── Plot area ── */
+    .plot-area {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+    }
+
+    #plot {
+      width: 100%; height: 100%;
+      display: block;
+    }
+
+    /* SVG elements */
+    .grid-line { stroke: rgba(255,255,255,0.04); stroke-width: 1; }
+    .grid-line-mid { stroke: rgba(255,255,255,0.07); stroke-width: 1; stroke-dasharray: 4 4; }
+    .axis-text { fill: rgba(255,255,255,0.22); font-family: 'Inter', sans-serif; font-size: 10px; }
+    .axis-label { fill: rgba(255,255,255,0.18); font-family: 'Inter', sans-serif; font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase; }
+    .quadrant-text { fill: rgba(255,255,255,0.06); font-family: 'Inter', sans-serif; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+
+    .movie-dot {
+      cursor: pointer;
+      transition: r 0.3s, opacity 0.3s;
+    }
+
+    .connect-line {
+      pointer-events: none;
+      transition: opacity 0.3s;
+    }
+
+    /* detail panel removed — using popup instead */
+
+    /* ── Floating Popup ── */
+    .popup {
+      position: fixed;
+      z-index: 999;
+      width: 300px;
+      background: rgba(10,11,20,0.97);
+      border: 1px solid rgba(255,255,255,0.11);
+      border-radius: 18px;
+      overflow: hidden;
+      box-shadow: 0 28px 70px rgba(0,0,0,0.75), 0 0 0 1px rgba(255,255,255,0.04);
+      backdrop-filter: blur(28px);
+      pointer-events: none;
+      opacity: 0;
+      transform: scale(0.94) translateY(6px);
+      transition: opacity 0.22s ease, transform 0.28s cubic-bezier(0.34,1.56,0.64,1);
+    }
+    .popup.visible {
+      opacity: 1;
+      transform: scale(1) translateY(0);
+    }
+
+    /* Poster */
+    .popup-poster {
+      width: 100%;
+      height: 160px;
+      overflow: hidden;
+      position: relative;
+      background: #0d0e18;
+    }
+    .popup-poster img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center top;
+      display: block;
+    }
+    .popup-poster-fade {
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      height: 60px;
+      background: linear-gradient(to bottom, transparent, rgba(10,11,20,0.97));
+    }
+
+    /* Movie meta */
+    .movie-meta {
+      padding: 1rem 1.2rem 0.8rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .movie-year-era { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.35rem; }
+    .movie-year { font-size: 0.62rem; color: var(--muted); letter-spacing: 0.08em; }
+    .era-chip {
+      font-size: 0.52rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
+      padding: 0.12rem 0.45rem; border-radius: 4px; border: 1px solid;
+    }
+    .era-chip.e1 { color: #7fd9a0; border-color: rgba(127,217,160,0.35); background: rgba(127,217,160,0.08); }
+    .era-chip.e2 { color: var(--y); border-color: rgba(255,209,102,0.35); background: rgba(255,209,102,0.08); }
+    .era-chip.e3 { color: #ff9aa3; border-color: rgba(255,154,163,0.35); background: rgba(255,154,163,0.08); }
+    .era-chip.e4 { color: #c9a0ff; border-color: rgba(201,160,255,0.35); background: rgba(201,160,255,0.08); }
+
+    .movie-title { font-size: 1.1rem; font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; }
+
+    /* Narrative sections */
+    .narrative-sections { padding: 0 1.2rem 1.2rem; display: flex; flex-direction: column; }
+
+    .nar-row {
+      padding: 0.85rem 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .nar-row:last-child { border-bottom: none; }
+
+    .nar-header { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.7rem; }
+    .nar-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+    .nar-dot.external   { background: var(--r); box-shadow: 0 0 5px var(--r); }
+    .nar-dot.internal   { background: var(--b); box-shadow: 0 0 5px var(--b); }
+    .nar-dot.resolution { background: var(--y); box-shadow: 0 0 5px var(--y); }
+
+    .nar-type { font-size: 0.65rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+    .nar-type.external   { color: #ff9aa3; }
+    .nar-type.internal   { color: #8ec8e6; }
+    .nar-type.resolution { color: #ffd166; }
+
+    .nar-bs { margin-left: auto; font-size: 0.65rem; font-weight: 700; color: var(--mid); font-variant-numeric: tabular-nums; }
+
+    .nar-swatches {
+      display: flex; height: 14px; border-radius: 4px;
+      overflow: hidden; margin-bottom: 0.6rem;
+    }
+    .nar-swatches span { flex: 1; }
+
+    .nar-bars { display: flex; flex-direction: column; gap: 0.3rem; margin-bottom: 0.5rem; }
+    .nar-bar-row { display: flex; align-items: center; gap: 0.5rem; }
+    .nar-bar-label { font-size: 0.55rem; color: var(--muted); width: 30px; flex-shrink: 0; letter-spacing: 0.05em; }
+    .nar-bar-track { flex: 1; height: 3px; background: rgba(255,255,255,0.07); border-radius: 2px; overflow: hidden; }
+    .nar-bar-fill { height: 100%; border-radius: 2px; transition: width 0.6s cubic-bezier(.16,1,.3,1); }
+    .nar-bar-val { font-size: 0.6rem; color: var(--mid); width: 28px; text-align: right; font-variant-numeric: tabular-nums; }
+
+    .nar-desc { font-size: 0.68rem; color: var(--muted); line-height: 1.6; }
+
+    /* scrollbar */
+    .detail::-webkit-scrollbar { width: 4px; }
+    .detail::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 2px; }
+
+    /* ══════════════════════════════════════
+       MOVIE DETAIL OVERLAY
+    ══════════════════════════════════════ */
+    .detail-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 900;
+      background: #07080f;
+      overflow-y: auto;
+      overflow-x: hidden;
+      /* closed state */
+      transform: scale(0.04);
+      opacity: 0;
+      border-radius: 50%;
+      display: none;
+      pointer-events: none;
+      transition:
+        transform     0.75s cubic-bezier(0.16, 1, 0.3, 1),
+        opacity       0.45s ease,
+        border-radius 0.7s  ease;
+    }
+
+    /* Only transform-origin is set via inline style */
+    .detail-overlay.open {
+      transform: scale(1) !important;
+      opacity: 1 !important;
+      border-radius: 0% !important;
+      pointer-events: all;
+    }
+
+    /* Poster hero */
+    .do-hero {
+      position: relative;
+      height: 65vh;
+      min-height: 360px;
+      overflow: hidden;
+      background: #0a0b16;
+    }
+
+    .do-hero img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center 20%;
+      display: block;
+      transform: scale(1.08);
+      transition: transform 1.2s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .detail-overlay.open .do-hero img { transform: scale(1); }
+
+    .do-hero-fade {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        to bottom,
+        rgba(7,8,15,0.1) 0%,
+        rgba(7,8,15,0)   30%,
+        rgba(7,8,15,0.7) 70%,
+        rgba(7,8,15,1)   100%
+      );
+    }
+
+    /* Color glow behind poster (blurred dominant colors) */
+    .do-hero-colors {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      opacity: 0.45;
+      filter: blur(60px);
+      mix-blend-mode: screen;
+      pointer-events: none;
+    }
+    .do-hero-colors span { flex: 1; }
+
+    /* Back button */
+    .do-back {
+      position: fixed;
+      top: 1.5rem;
+      left: 1.5rem;
+      z-index: 910;
+      display: flex; align-items: center; gap: 0.5rem;
+      padding: 0.55rem 1.1rem;
+      border-radius: 999px;
+      background: rgba(7,8,15,0.7);
+      border: 1px solid rgba(255,255,255,0.12);
+      backdrop-filter: blur(16px);
+      color: rgba(255,255,255,0.7);
+      font-size: 0.72rem;
+      font-weight: 500;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+      transition: all 0.22s ease;
+      opacity: 0;
+      transform: translateY(-8px);
+      pointer-events: none;
+      font-family: inherit;
+      border: none;
+    }
+
+    .detail-overlay.open .do-back {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: all;
+      transition: opacity 0.4s 0.5s ease, transform 0.4s 0.5s ease, background 0.2s;
+    }
+
+    .do-back:hover { background: rgba(255,255,255,0.12); color: #fff; }
+    .do-back svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 2.5; }
+
+    /* Content area */
+    .do-content {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 0 3rem 6rem;
+      position: relative;
+    }
+
+    /* Title block (overlaps poster bottom) */
+    .do-title-block {
+      margin-top: -1.5rem;
+      position: relative;
+      margin-bottom: 2.5rem;
+      opacity: 0;
+      transform: translateY(24px);
+      transition: opacity 0.5s 0.3s ease, transform 0.6s 0.3s cubic-bezier(0.16,1,0.3,1);
+    }
+
+    .detail-overlay.open .do-title-block {
+      opacity: 1; transform: translateY(0);
+    }
+
+    .do-era-row { display: flex; align-items: center; gap: 0.7rem; margin-bottom: 0.6rem; }
+    .do-year    { font-size: 0.8rem; color: var(--muted); letter-spacing: 0.1em; font-weight: 400; }
+    .do-era-chip {
+      font-size: 0.6rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase;
+      padding: 0.2rem 0.6rem; border-radius: 5px; border: 1px solid;
+    }
+    .do-era-chip.e1 { color: #7fd9a0; border-color: rgba(127,217,160,0.4); background: rgba(127,217,160,0.1); }
+    .do-era-chip.e2 { color: var(--y);  border-color: rgba(255,209,102,0.4); background: rgba(255,209,102,0.1); }
+    .do-era-chip.e3 { color: #ff9aa3;  border-color: rgba(255,154,163,0.4); background: rgba(255,154,163,0.1); }
+    .do-era-chip.e4 { color: #c9a0ff;  border-color: rgba(201,160,255,0.4); background: rgba(201,160,255,0.1); }
+
+    .do-title {
+      font-size: clamp(2.4rem, 6vw, 4.5rem);
+      font-weight: 900;
+      letter-spacing: -0.04em;
+      line-height: 1;
+      margin-bottom: 0.3rem;
+    }
+
+    /* 3 narrative cards */
+    .do-cards {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1.2rem;
+    }
+
+    @media (max-width: 700px) { .do-cards { grid-template-columns: 1fr; } }
+
+    .do-card {
+      border-radius: 16px;
+      border: 1px solid var(--border);
+      background: rgba(255,255,255,0.03);
+      overflow: hidden;
+      opacity: 0;
+      transform: translateY(32px);
+      transition:
+        opacity   0.5s ease,
+        transform 0.6s cubic-bezier(0.16, 1, 0.3, 1),
+        border-color 0.25s,
+        box-shadow 0.3s;
+    }
+
+    .do-card:nth-child(1) { transition-delay: 0.38s; }
+    .do-card:nth-child(2) { transition-delay: 0.48s; }
+    .do-card:nth-child(3) { transition-delay: 0.58s; }
+
+    .detail-overlay.open .do-card {
+      opacity: 1; transform: translateY(0);
+    }
+
+    .do-card:hover {
+      border-color: rgba(255,255,255,0.15);
+      box-shadow: 0 12px 40px rgba(0,0,0,0.4);
+      transform: translateY(-4px) !important;
+    }
+
+    .do-card-swatches {
+      display: flex;
+      height: 36px;
+      border-radius: 12px 12px 0 0;
+      overflow: hidden;
+    }
+    .do-card-swatches span { flex: 1; transition: flex 0.3s ease; }
+    .do-card:hover .do-card-swatches span:hover { flex: 2.5; }
+
+    .do-card-body { padding: 1.2rem; }
+
+    .do-card-header {
+      display: flex; align-items: center; gap: 0.6rem;
+      margin-bottom: 1rem;
+    }
+
+    .do-card-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+    .do-card-dot.external   { background: var(--r); box-shadow: 0 0 8px var(--r); }
+    .do-card-dot.internal   { background: var(--b); box-shadow: 0 0 8px var(--b); }
+    .do-card-dot.resolution { background: var(--y); box-shadow: 0 0 8px var(--y); }
+
+    .do-card-type { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+    .do-card-type.external   { color: #ff9aa3; }
+    .do-card-type.internal   { color: #8ec8e6; }
+    .do-card-type.resolution { color: #ffd166; }
+
+    .do-card-bs {
+      margin-left: auto;
+      font-size: 0.68rem; font-weight: 700;
+      color: var(--mid);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .do-card-bars { display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 1rem; }
+    .do-bar-row   { display: flex; align-items: center; gap: 0.5rem; }
+    .do-bar-label { font-size: 0.58rem; color: var(--muted); width: 28px; flex-shrink: 0; }
+    .do-bar-track { flex: 1; height: 4px; background: rgba(255,255,255,0.07); border-radius: 2px; overflow: hidden; }
+    .do-bar-fill  { height: 100%; border-radius: 2px; width: 0; transition: width 1s 0.7s cubic-bezier(0.16,1,0.3,1); }
+    .do-bar-val   { font-size: 0.65rem; color: var(--mid); width: 28px; text-align: right; font-variant-numeric: tabular-nums; }
+
+    .do-card-desc { font-size: 0.72rem; color: var(--muted); line-height: 1.65; }
+
+    /* Scrollbar */
+    .detail-overlay::-webkit-scrollbar { width: 4px; }
+    .detail-overlay::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 2px; }
+  </style>
+</head>
+<body>
+
+<canvas id="bg"></canvas>
+
+<!-- ══════ SIDEBAR ══════ -->
+<aside class="sidebar">
+  <a class="back" href="index.html">
+    <svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+    홈으로
+  </a>
+
+  <div class="brand">
+    <img src="메인 img/픽사.svg" alt="Pixar">
+    <span class="brand-sub">색채 분석 · 23편</span>
+  </div>
+
+  <p class="filter-label">서사 구조</p>
+  <div class="filters">
+    <label class="f-btn" data-t="all">
+      <input type="radio" name="nar" value="all" checked>
+      <div class="f-pill"><span class="f-dot"></span>전체보기</div>
+    </label>
+    <label class="f-btn" data-t="external">
+      <input type="radio" name="nar" value="external">
+      <div class="f-pill"><span class="f-dot"></span>외적 갈등</div>
+    </label>
+    <label class="f-btn" data-t="internal">
+      <input type="radio" name="nar" value="internal">
+      <div class="f-pill"><span class="f-dot"></span>내적 갈등</div>
+    </label>
+    <label class="f-btn" data-t="resolution">
+      <input type="radio" name="nar" value="resolution">
+      <div class="f-pill"><span class="f-dot"></span>해결</div>
+    </label>
+  </div>
+
+  <div class="sidebar-foot">
+    <div class="foot-row"><span class="foot-k">분석 영화</span><span class="foot-v">23편</span></div>
+    <div class="foot-row"><span class="foot-k">분석 기간</span><span class="foot-v">1995–2025</span></div>
+    <div class="foot-row"><span class="foot-k">X축</span><span class="foot-v">채도 (S)</span></div>
+    <div class="foot-row"><span class="foot-k">Y축</span><span class="foot-v">명도 (B)</span></div>
+  </div>
+</aside>
+
+<!-- ══════ MAIN ══════ -->
+<div class="main">
+
+  <div class="top-bar">
+    <div class="top-title">
+      <h1><em>Pixar</em> HSB 색채 산점도</h1>
+      <p>각 영화의 서사 구조(외적 갈등 · 내적 갈등 · 해결)에 따른 명도×채도 분포 — 점 위에 마우스를 올려보세요</p>
+    </div>
+    <div class="axis-legend">
+      <div class="legend-item"><span class="legend-dot" style="background:var(--r)"></span>외적 갈등</div>
+      <div class="legend-item"><span class="legend-dot" style="background:var(--b)"></span>내적 갈등</div>
+      <div class="legend-item"><span class="legend-dot" style="background:var(--y)"></span>해결</div>
+    </div>
+  </div>
+
+  <div class="content">
+    <div class="plot-area">
+      <svg id="plot" xmlns="http://www.w3.org/2000/svg"></svg>
+    </div>
+  </div>
+</div>
+
+<!-- ══════ MOVIE DETAIL OVERLAY ══════ -->
+<div class="detail-overlay" id="detailOverlay">
+  <button class="do-back" id="doBack">
+    <svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+    산점도로
+  </button>
+
+  <div class="do-hero" id="doHero">
+    <div class="do-hero-colors" id="doHeroColors"></div>
+    <img id="doHeroImg" src="" alt="">
+    <div class="do-hero-fade"></div>
+  </div>
+
+  <div class="do-content">
+    <div class="do-title-block" id="doTitleBlock"></div>
+    <div class="do-cards" id="doCards"></div>
+  </div>
+</div>
+
+<!-- ── Floating popup ── -->
+<div class="popup" id="popup">
+  <div class="popup-poster" id="popup-poster">
+    <img id="popup-poster-img" src="" alt="">
+    <div class="popup-poster-fade"></div>
+  </div>
+  <div class="movie-meta" id="popup-meta"></div>
+  <div class="narrative-sections" id="popup-nar"></div>
+</div>
+
+<script>
+/* ═══════════════════════════════════════
+   DATA
+═══════════════════════════════════════ */
+const POSTER = {
+  0:  "픽사 영화 포스터/토이스토리.svg",
+  1:  "픽사 영화 포스터/벅라이프.svg",
+  2:  "픽사 영화 포스터/토이스토리2.svg",
+  3:  "픽사 영화 포스터/몬스터 주식회사.svg",
+  4:  "픽사 영화 포스터/니모를 찾아서 3.svg",
+  5:  "픽사 영화 포스터/인크레더블.svg",
+  6:  "픽사 영화 포스터/카.svg",
+  7:  "픽사 영화 포스터/라따뚜이.svg",
+  8:  "픽사 영화 포스터/월E.svg",
+  9:  "픽사 영화 포스터/업.svg",
+  10: "픽사 영화 포스터/토이스토리3.svg",
+  11: "픽사 영화 포스터/메리다와 마법의 숲.svg",
+  12: "픽사 영화 포스터/몬스터 대학교.svg",
+  13: "픽사 영화 포스터/인사이드 아웃.svg",
+  14: "픽사 영화 포스터/굿 다이노.svg",
+  15: "픽사 영화 포스터/도리를 찾아서.svg",
+  16: "픽사 영화 포스터/코코.svg",
+  17: "픽사 영화 포스터/인크레더블 2.svg",
+  18: "픽사 영화 포스터/토이스토리4.svg",
+  19: "픽사 영화 포스터/소울.svg",
+  20: "픽사 영화 포스터/엘리멘탈.svg",
+  21: "픽사 영화 포스터/인사이드 아웃2.svg",
+  22: "픽사 영화 포스터/엘리오.svg",
+};
+
+const MOVIES = [
+  { id:0,  era:1, year:1995, title:"Toy Story",
+    external:   { B:59.5,S:25.6, colors:["#66574b","#493932","#8d8274","#cfac8b","#304d8d"], desc:"밝고 따뜻한 갈색 톤 · 난색 43%·한색 42%\n장난감 방의 포근하고 친밀한 색채" },
+    internal:   { B:21.9,S:54.4, colors:["#100705","#240d16","#341a26","#58302b","#3a2572"], desc:"매우 어둡고 채도 높은 적보라 · 질투와 두려움\n우디의 내면 갈등이 만드는 어두운 팔레트" },
+    resolution: { B:41.7,S:46.0, colors:["#090808","#1a171b","#1f212e","#1b2a4c","#2d3a6b"], desc:"청흑에서 따뜻한 중간 명도로 · 우정의 회복\n함께라는 포용의 빛이 스며드는 전환" }},
+  { id:1,  era:1, year:1998, title:"A Bug's Life",
+    external:   { B:56.0,S:34.0, colors:["#666743","#7b896c","#3f4034","#577097","#7ab6e3"], desc:"올리브·청회 · 초원과 하늘의 자연색\n한색 53%의 서늘하고 평화로운 배경" },
+    internal:   { B:25.6,S:61.3, colors:["#141d2e","#0b1018","#1f2d42","#374b62","#648d61"], desc:"채도 높은 청흑 · 두려움과 용기의 대립\n억눌린 자아가 만드는 짙고 선명한 어둠" },
+    resolution: { B:22.7,S:57.7, colors:["#0f172b","#070911","#201b2b","#282239","#1a1528"], desc:"짙은 밤빛에서 해방의 빛으로 · 군락의 자유\n외세 축출 후 공동체 회복의 청흑 팔레트" }},
+  { id:2,  era:1, year:1999, title:"Toy Story 2",
+    external:   { B:43.2,S:39.3, colors:["#0e1019","#222734","#26375c","#3b3f41","#304d8d"], desc:"어둡고 탁한 청회 · 납치와 위기의 서늘함\n난색 51%·한색 33%의 불안한 균형" },
+    internal:   { B:34.5,S:45.5, colors:["#2a2e3d","#654437","#9b7864","#b2b4a7","#3a3050"], desc:"갈색·회색 혼합 · 장난감 정체성의 혼란\n'나는 누구인가'의 색채적 방황" },
+    resolution: { B:26.3,S:38.6, colors:["#211e23","#413637","#6c5245","#a87955","#dfa76d"], desc:"따뜻한 앰버 갈색 상승 · 집으로의 귀환\n소속감과 사랑이 만드는 황토빛 포용" }},
+  { id:3,  era:2, year:2001, title:"Monsters, Inc.",
+    external:   { B:33.6,S:37.8, colors:["#0a0912","#0e1527","#1c274d","#293d7b","#566aa9"], desc:"딥네이비·코발트 · 어둠의 세계 분위기\n어둡·강렬 14% · 두려움이 사업인 도시" },
+    internal:   { B:35.9,S:30.0, colors:["#94c1d0","#558296","#6a9dad","#3d6780","#b6828d"], desc:"파스텔 청회·핑크 · 죄책감과 애정의 공존\n규칙을 어긴 설리의 복잡한 내면" },
+    resolution: { B:28.2,S:45.2, colors:["#361516","#691916","#a6221a","#7e5840","#ba9867"], desc:"깊은 붉은 → 황금 전환 · 웃음이 승리\n두려움 대신 기쁨으로 작동하는 세계" }},
+  { id:4,  era:2, year:2003, title:"Finding Nemo",
+    external:   { B:53.8,S:41.7, colors:["#d29a77","#a7684d","#2a2c2e","#8b9990","#d5dcca"], desc:"산호빛 주황·회록 · 바다와 해변의 대비\n한색 49%의 깊고 투명한 바다색" },
+    internal:   { B:23.2,S:45.2, colors:["#162519","#43312b","#394a47","#4b6565","#170f0c"], desc:"깊은 녹청 어둠 · 심해의 공포와 상실\n아버지의 두려움이 만드는 어두운 심연" },
+    resolution: { B:13.4,S:40.7, colors:["#030504","#150d09","#1d1c19","#482617","#273838"], desc:"극적인 어둠→빛 · 부자 재회의 따뜻함\n청록 바다가 황금빛 포용으로 전환" }},
+  { id:5,  era:2, year:2004, title:"The Incredibles",
+    external:   { B:48.4,S:26.8, colors:["#8c9194","#adcbe1","#3b3d3d","#6f6d69","#775d31"], desc:"회청·회갈 · 억압된 슈퍼히어로 일상\n난색 68%의 따뜻한 서브버번 색채" },
+    internal:   { B:20.3,S:53.9, colors:["#0d0601","#24170f","#6e5948","#402e24","#584335"], desc:"깊은 갈흑 · 숨겨진 정체성의 어둠\n평범함 속에 묻힌 진짜 자아" },
+    resolution: { B:25.5,S:31.9, colors:["#53425f","#312c3f","#6284b5","#d5f0f8","#8ea8c3"], desc:"보라→하늘 · 가족 연대의 색채\n함께하는 영웅이 만드는 빛" }},
+  { id:6,  era:2, year:2006, title:"Cars",
+    external:   { B:35.4,S:42.4, colors:["#1c1a21","#2d4b6c","#34323d","#5b607e","#818b85"], desc:"청회·슬레이트 · 레이싱과 야망의 차가움\n어둡·강렬 24%의 속도 경쟁 색채" },
+    internal:   { B:55.2,S:40.6, colors:["#7c4744","#edae6e","#4c2d2e","#bd6452","#99a6a7"], desc:"붉은 흙·황토·진갈 · 루트66의 온기\n작은 마을이 가르쳐주는 진정한 가치" },
+    resolution: { B:60.9,S:28.8, colors:["#685b6c","#9a7677","#4c3a4e","#6f749e","#bfa5a0"], desc:"부드러운 보라빛 파스텔 · 명예보다 우정\n루트66 향수와 커뮤니티의 따뜻한 회복" }},
+  { id:7,  era:2, year:2007, title:"Ratatouille",
+    external:   { B:37.9,S:56.1, colors:["#705855","#1b0e08","#9e796a","#422b20","#ca8959"], desc:"진한 갈색·주황 · 요리의 열정과 위협\n어둡·강렬 50% · 파리 부엌의 불빛" },
+    internal:   { B:12.9,S:27.6, colors:["#251a21","#121219","#352835","#4e3b4c","#795b6f"], desc:"매우 어두운 회보라 · 존재에 대한 의심\n쥐라는 존재에 가해지는 세상의 냉시" },
+    resolution: { B:26.4,S:66.7, colors:["#20120a","#482516","#854634","#b86752","#d5a797"], desc:"황토·주황·연어 상승 · '누구나 요리할 수 있다'\n창조의 기쁨이 만드는 생동하는 색채" }},
+  { id:8,  era:2, year:2008, title:"WALL·E",
+    external:   { B:53.6,S:38.2, colors:["#272019","#83674d","#dbc68c","#e08a34","#6a4a34"], desc:"황갈·모래·황토 · 폐허의 따뜻한 빛\n난색 85% · 쓰레기 더미 속 홀로 빛나는 존재" },
+    internal:   { B:36.9,S:32.4, colors:["#322720","#513f32","#988d75","#75614d","#dbbfae"], desc:"모래 갈색·황토·연베이지 · 고독과 그리움\n기억과 향수가 담긴 오래된 사물의 색채" },
+    resolution: { B:40.3,S:37.0, colors:["#2a2220","#45414c","#5f798c","#643c20","#9b7249"], desc:"황갈→청록 전환 · 지구 귀환과 생명의 탄생\n두 로봇의 사랑이 세상을 다시 초록으로" }},
+  { id:9,  era:2, year:2009, title:"Up",
+    external:   { B:50.2,S:30.6, colors:["#181415","#312320","#523832","#815649","#c08a7c"], desc:"어두운 적갈·살구 · 상실과 모험의 공존\n빨강 48%의 따뜻하지만 무거운 색채" },
+    internal:   { B:32.4,S:33.0, colors:["#070604","#27211f","#433836","#776a6a","#c8c7cc"], desc:"무채색에 가까운 회색 · 엘리를 잃은 공허\n빛바랜 기억처럼 탈색된 삶의 색채" },
+    resolution: { B:14.2,S:62.4, colors:["#110608","#390f06","#6e3918","#a76f32","#e1cc6f"], desc:"황금빛 상승 · 지금 이 모험이 전부\n'평생의 모험은 지금부터'의 따뜻한 빛" }},
+  { id:10, era:2, year:2010, title:"Toy Story 3",
+    external:   { B:39.9,S:51.3, colors:["#353c28","#887046","#5f4d2d","#212611","#b58f7a"], desc:"올리브·황토 · 성장과 이별의 무게\n난색 84% · 앤디의 방 마지막 햇살" },
+    internal:   { B:32.9,S:77.5, colors:["#23150a","#3a280e","#0f0a05","#574319","#796128"], desc:"채도 최고치의 어둠 · 소각로 앞 절망\n시리즈 전체에서 가장 극단적인 위기" },
+    resolution: { B:27.2,S:35.8, colors:["#130b06","#323c41","#614f40","#5f757e","#b78574"], desc:"청회+갈색 · 쓸쓸하지만 아름다운 이별\n성장이라는 이름의 슬프고 따뜻한 전환" }},
+  { id:11, era:2, year:2012, title:"Brave",
+    external:   { B:38.5,S:51.2, colors:["#452b1a","#28180d","#604734","#72240d","#bf6e47"], desc:"진한 적갈·황토 · 스코틀랜드 황야의 색\n어둡·강렬 36% · 마녀의 저주와 야생" },
+    internal:   { B:4.5,S:32.5,  colors:["#030303","#060709","#120c0b","#0e1115","#12171d"], desc:"픽사 전체 최저 명도 · 마법의 완전한 어둠\n저주에 의한 시야 상실의 극단적 표현" },
+    resolution: { B:6.9,S:47.9,  colors:["#080503","#160b04","#3c1508","#793717","#bf5a2a"], desc:"붉은 새벽 여명 · 용기와 치유의 빛\n마법 해제 — 스코틀랜드 새벽이 돌아온다" }},
+  { id:12, era:3, year:2013, title:"Monsters University",
+    external:   { B:40.8,S:56.5, colors:["#4a5627","#25260d","#85854a","#af740e","#d9c462"], desc:"올리브·황금 · 캠퍼스의 경쟁과 활기\n난색 68%의 야심차고 젊은 에너지" },
+    internal:   { B:7.0,S:22.2,  colors:["#080a0d","#0d1116","#030304","#111a22","#28372c"], desc:"거의 칠흑 · 열등감과 조롱의 어둠\n두려움 속 자존감이 무너지는 색채" },
+    resolution: { B:15.7,S:53.8, colors:["#212410","#404a1c","#6c723e","#929d65","#b8c285"], desc:"올리브·연두 상승 · 다른 길의 발견\n엘리트 대신 팀워크로 찾은 초록 에너지" }},
+  { id:13, era:3, year:2015, title:"Inside Out",
+    external:   { B:46.5,S:52.5, colors:["#352113","#5a361b","#7d5334","#a17548","#bf9e74"], desc:"갈색·황토 · 새로운 환경의 낯섦과 긴장\n어둡·강렬 43%의 불안한 감정 표현" },
+    internal:   { B:47.6,S:49.8, colors:["#081520","#013355","#eca062","#614b34","#675953"], desc:"딥블루+황금 · 슬픔과 기쁨의 극적 대립\n핵심 기억 상실과 감정 홍수의 색채" },
+    resolution: { B:29.4,S:26.6, colors:["#4a4541","#6b6258","#302925","#83837e","#a3ada7"], desc:"따뜻한 회색 · 복잡한 감정의 통합\n슬픔도 필요하다는 성숙한 인식의 팔레트" }},
+  { id:14, era:3, year:2015, title:"The Good Dinosaur",
+    external:   { B:58.2,S:30.5, colors:["#2c3326","#4b5153","#9b98a1","#657772","#d7c9cc"], desc:"회록·회청 · 거대한 자연의 서늘한 색\n밝·선명 8%의 깨끗하고 광활한 풍경" },
+    internal:   { B:31.6,S:42.3, colors:["#1c282d","#111c1c","#485c61","#2c3c3d","#3a4d52"], desc:"청회 어둠 · 홀로 남겨진 생존의 고독\n거대한 자연 앞 작은 존재의 두려움" },
+    resolution: { B:21.4,S:54.2, colors:["#121c1d","#213755","#1b2a3a","#2a4060","#3d5f80"], desc:"깊은 청남 · 밤하늘 아래 가족 귀환\n자연과 가족 사이에서 찾은 정체성" }},
+  { id:15, era:3, year:2016, title:"Finding Dory",
+    external:   { B:62.9,S:32.1, colors:["#dbcab8","#bba797","#6f6162","#978680","#4f70cc"], desc:"베이지·회갈·코발트 · 기억과 현재의 혼재\n밝·선명 14%의 투명한 바다 색채" },
+    internal:   { B:23.6,S:55.3, colors:["#252e36","#0c1423","#0d1963","#335065","#1e30b9"], desc:"딥네이비·코발트 · 기억 상실의 불안\n파편화된 기억이 만드는 어둡고 선명한 혼돈" },
+    resolution: { B:27.5,S:34.4, colors:["#100f10","#261f2e","#3d354f","#712537","#5a4f76"], desc:"보라 계열 · 가족 재회의 따뜻한 확신\n기억 없이도 사랑받을 수 있다는 빛" }},
+  { id:16, era:3, year:2017, title:"Coco",
+    external:   { B:51.0,S:60.6, colors:["#5a2714","#864121","#26120a","#ba6035","#cfa990"], desc:"진한 적갈·황토 · 전통과 금지의 충돌\n난색 77%의 뜨겁고 열정적인 멕시코 색채" },
+    internal:   { B:45.0,S:43.5, colors:["#11172c","#253054","#455484","#7583af","#d1d3e2"], desc:"딥네이비→스카이블루 · 망자의 나라 배경\n생사 경계에서 찾는 음악과 가족" },
+    resolution: { B:39.1,S:51.9, colors:["#1a1a30","#2a2f5a","#404b92","#6d6ec9","#795260"], desc:"밤하늘 보라·코발트 · '리멤버 미'\n기억이 사랑을 살린다 — 마리골드빛 감동" }},
+  { id:17, era:3, year:2018, title:"Incredibles 2",
+    external:   { B:53.5,S:48.2, colors:["#4c2b37","#be6b6e","#7b4e64","#b53732","#e3a0a1"], desc:"버건디·핑크레드 · 새로운 히어로 시대\n난색 74%의 역동적이고 대담한 색채" },
+    internal:   { B:33.8,S:41.5, colors:["#0f0a0c","#2c170f","#46281e","#693926","#a44d34"], desc:"딥브라운·버건디 · 미디어 조종의 음모\n최면과 통제의 어두운 적색 스펙트럼" },
+    resolution: { B:70.9,S:51.2, colors:["#737cce","#464997","#7dc7f6","#bdcff7","#351d4a"], desc:"시리즈 최고 명도 · 하늘빛 해방\n가족과 히어로 정체성을 동시에 회복" }},
+  { id:18, era:3, year:2019, title:"Toy Story 4",
+    external:   { B:44.3,S:62.2, colors:["#5d2915","#74502d","#2e4b38","#b58e59","#eee1b6"], desc:"적갈·황토·연베이지 · 앤티크숍의 향수\n어둡·강렬 43%의 강렬한 갈등 색채" },
+    internal:   { B:42.3,S:54.6, colors:["#602714","#0d0a0a","#ca8e5d","#925430","#c12119"], desc:"적갈·빨강 · 목적과 자유 사이의 갈등\n장난감인가 자유로운 존재인가" },
+    resolution: { B:42.6,S:56.3, colors:["#4d1a11","#553b39","#7d4e54","#6f2b23","#a16d72"], desc:"버건디·분홍 · 자유의 선택\n우디의 쓸쓸하고 아름다운 이별" }},
+  { id:19, era:4, year:2020, title:"Soul",
+    external:   { B:63.6,S:43.4, colors:["#3b312f","#cc7f65","#918191","#eec8a6","#fae1c6"], desc:"연살구·베이지 · 뉴욕의 재즈 빛\n밝·부드 45%의 따뜻하고 생동하는 현실" },
+    internal:   { B:33.5,S:58.4, colors:["#2b0c3f","#422f89","#313ed9","#6988d7","#adcbdb"], desc:"딥퍼플·코발트 · '나는 왜 사는가'\n우주적 어둠 속 존재 이유의 탐색" },
+    resolution: { B:59.2,S:56.1, colors:["#2967a2","#494a9a","#516fb3","#2f4171","#8a8fbf"], desc:"코발트→스카이 · 지금 이 순간의 아름다움\n삶의 의미는 현재에 있다" }},
+  { id:20, era:4, year:2023, title:"Elemental",
+    external:   { B:68.0,S:31.4, colors:["#653e32","#917c5f","#d66927","#63969a","#e3bc9c"], desc:"주황·갈색·청록 · 4원소의 공존 세계\n밝·부드 47%의 밝고 따뜻한 색채" },
+    internal:   { B:55.2,S:60.5, colors:["#1e251d","#f4a897","#773a40","#7e6ea8","#d15c6f"], desc:"불꽃+물의 색채 충돌 · 이민자 정체성 갈등\n따뜻함과 차가움의 색채적 긴장" },
+    resolution: { B:36.5,S:53.5, colors:["#260d27","#3f2073","#6146a9","#652f37","#a171d7"], desc:"보라·핑크 · 원소를 넘나든 사랑\n차이를 넘은 연결의 따뜻한 보라빛" }},
+  { id:21, era:4, year:2024, title:"Inside Out 2",
+    external:   { B:66.3,S:42.3, colors:["#210c2b","#4562a7","#2d356b","#939079","#80b3db"], desc:"청·보라 · 10대 감정 공장의 활기\n밝·부드 46%의 활발한 감정 색채" },
+    internal:   { B:55.0,S:68.9, colors:["#ee5e12","#f48e49","#c33a0a","#fac181","#820c05"], desc:"오렌지 불꽃 · 불안의 폭발적 에너지\n10대의 감정 홍수 — 강렬한 주황·빨강" },
+    resolution: { B:49.9,S:55.3, colors:["#a4b1ea","#97532f","#c59278","#34517b","#6889b7"], desc:"라벤더·스카이 · 모든 감정의 수용\n성장이란 복잡함을 받아들이는 것" }},
+  { id:22, era:4, year:2025, title:"Elio",
+    external:   { B:63.2,S:21.4, colors:["#f2f0f8","#9c92ab","#bfc1df","#d69e97","#696683"], desc:"연보라·회청 · 우주와 지구의 경계\n밝·부드 44%의 몽환적인 우주색" },
+    internal:   { B:32.8,S:64.8, colors:["#2a276a","#432562","#100e23","#760040","#4c5287"], desc:"딥네이비·마젠타 · 지구에도 우주에도 속하지 못함\n소속감 없는 소외의 어둡고 선명한 팔레트" },
+    resolution: { B:37.6,S:64.5, colors:["#3d1214","#240506","#3f3145","#6d1d1c","#9c4242"], desc:"버건디·딥퍼플 · 자신만의 자리 발견\n다름이 곧 나만의 우주라는 각성" }},
+];
+
+const ERA_LABELS = { 1:'3D CGI 전환', 2:'렌더링 고도화', 3:'물리 시스템', 4:'표현적 스타일화' };
+const TYPE_COLOR = { external:'#e63946', internal:'#457b9d', resolution:'#ffd166' };
+const TYPE_LABEL = { external:'외적 갈등', internal:'내적 갈등', resolution:'해결' };
+
+/* ═══════════════════════════════════════
+   CANVAS BACKGROUND
+═══════════════════════════════════════ */
+(()=>{
+  const cv=document.getElementById('bg'), ctx=cv.getContext('2d');
+  const orbs=[
+    {x:.75,y:.2,r:.35,c:[230,57,70],vx:-.00007,vy:.00005},
+    {x:.2,y:.7,r:.3,c:[255,209,102],vx:.00006,vy:-.00004},
+    {x:.5,y:.5,r:.22,c:[69,123,157],vx:-.00004,vy:.00007},
+  ];
+  function resize(){ cv.width=innerWidth; cv.height=innerHeight; }
+  window.addEventListener('resize',resize); resize();
+  (function loop(){
+    const W=cv.width,H=cv.height;
+    ctx.clearRect(0,0,W,H); ctx.fillStyle='#07080f'; ctx.fillRect(0,0,W,H);
+    orbs.forEach(o=>{
+      o.x+=o.vx; o.y+=o.vy;
+      if(o.x<-.2||o.x>1.2)o.vx*=-1; if(o.y<-.2||o.y>1.2)o.vy*=-1;
+      const g=ctx.createRadialGradient(o.x*W,o.y*H,0,o.x*W,o.y*H,o.r*Math.min(W,H));
+      g.addColorStop(0,`rgba(${o.c},.13)`); g.addColorStop(1,`rgba(${o.c},0)`);
+      ctx.fillStyle=g; ctx.beginPath(); ctx.arc(o.x*W,o.y*H,o.r*Math.min(W,H),0,Math.PI*2); ctx.fill();
+    });
+    requestAnimationFrame(loop);
+  })();
+})();
+
+/* ═══════════════════════════════════════
+   SCATTER PLOT
+═══════════════════════════════════════ */
+const svg = document.getElementById('plot');
+const NS = 'http://www.w3.org/2000/svg';
+
+let currentFilter = 'all';
+let hoveredMovie = null;
+
+const PAD = { top: 40, right: 30, bottom: 50, left: 55 };
+
+function makeSVGEl(tag, attrs={}) {
+  const el = document.createElementNS(NS, tag);
+  for (const [k,v] of Object.entries(attrs)) el.setAttribute(k,v);
+  return el;
+}
+
+function plotW() { return (svg.getBoundingClientRect().width  || svg.parentElement.clientWidth)  - PAD.left - PAD.right; }
+function plotH() { return (svg.getBoundingClientRect().height || svg.parentElement.clientHeight) - PAD.top  - PAD.bottom; }
+
+function toX(s) { return PAD.left + (s / 100) * plotW(); }
+function toY(b) { return PAD.top  + (1 - b / 100) * plotH(); }
+
+function buildPlot() {
+  svg.innerHTML = '';
+  const W = svg.clientWidth, H = svg.clientHeight;
+  const pW = plotW(), pH = plotH();
+
+  // ── Defs (glow filter) ──
+  const defs = makeSVGEl('defs');
+  const filter = makeSVGEl('filter', { id:'glow', x:'-50%', y:'-50%', width:'200%', height:'200%' });
+  const blur = makeSVGEl('feGaussianBlur', { stdDeviation:'3.5', result:'blur' });
+  const merge = makeSVGEl('feMerge');
+  const m1 = makeSVGEl('feMergeNode', { in:'blur' });
+  const m2 = makeSVGEl('feMergeNode', { in:'SourceGraphic' });
+  merge.appendChild(m1); merge.appendChild(m2);
+  filter.appendChild(blur); filter.appendChild(merge);
+  defs.appendChild(filter);
+  svg.appendChild(defs);
+
+  // ── Quadrant backgrounds ──
+  const quads = [
+    { x:PAD.left,           y:PAD.top,             w:pW/2, h:pH/2, label:'밝고 부드러운', color:'rgba(255,209,102,0.025)' },
+    { x:PAD.left + pW/2,    y:PAD.top,             w:pW/2, h:pH/2, label:'밝고 선명한',   color:'rgba(230,57,70,0.025)' },
+    { x:PAD.left,           y:PAD.top + pH/2,      w:pW/2, h:pH/2, label:'어둡고 무거운', color:'rgba(69,123,157,0.02)' },
+    { x:PAD.left + pW/2,    y:PAD.top + pH/2,      w:pW/2, h:pH/2, label:'어둡고 강렬한', color:'rgba(123,45,139,0.025)' },
+  ];
+  quads.forEach(q => {
+    const r = makeSVGEl('rect', { x:q.x, y:q.y, width:q.w, height:q.h, fill:q.color });
+    svg.appendChild(r);
+    const t = makeSVGEl('text', {
+      x: q.x + q.w/2, y: q.y + q.h/2,
+      'text-anchor':'middle', 'dominant-baseline':'middle',
+      class:'quadrant-text'
+    });
+    t.textContent = q.label;
+    svg.appendChild(t);
+  });
+
+  // ── Grid lines ──
+  for (let v = 0; v <= 100; v += 25) {
+    const cls = v === 50 ? 'grid-line-mid' : 'grid-line';
+    // vertical
+    const vl = makeSVGEl('line', { x1:toX(v),y1:PAD.top, x2:toX(v),y2:PAD.top+pH, class:cls });
+    svg.appendChild(vl);
+    // horizontal
+    const hl = makeSVGEl('line', { x1:PAD.left,y1:toY(v), x2:PAD.left+pW,y2:toY(v), class:cls });
+    svg.appendChild(hl);
+    // axis ticks
+    if (v > 0) {
+      const xt = makeSVGEl('text', { x:toX(v), y:PAD.top+pH+14, 'text-anchor':'middle', class:'axis-text' });
+      xt.textContent = v;
+      svg.appendChild(xt);
+    }
+    const yt = makeSVGEl('text', { x:PAD.left-8, y:toY(v)+4, 'text-anchor':'end', class:'axis-text' });
+    yt.textContent = v;
+    svg.appendChild(yt);
+  }
+
+  // Axis labels
+  const ax = makeSVGEl('text', {
+    x: PAD.left + pW/2, y: H - 6,
+    'text-anchor':'middle', class:'axis-label'
+  });
+  ax.textContent = '← 부드러운 (채도 S)  선명한 →';
+  svg.appendChild(ax);
+
+  const ay = makeSVGEl('text', {
+    x: 12, y: PAD.top + pH/2,
+    'text-anchor':'middle', class:'axis-label',
+    transform: `rotate(-90, 12, ${PAD.top + pH/2})`
+  });
+  ay.textContent = '← 어두운 (명도 B)  밝은 →';
+  svg.appendChild(ay);
+
+  // ── Draw connecting lines (all filter) ──
+  if (currentFilter === 'all') {
+    MOVIES.forEach(m => {
+      const types = ['external','internal','resolution'];
+      for (let i = 0; i < types.length; i++) {
+        const a = m[types[i]];
+        const b = m[types[(i+1) % types.length]];
+        const line = makeSVGEl('line', {
+          x1: toX(a.S), y1: toY(a.B),
+          x2: toX(b.S), y2: toY(b.B),
+          stroke: 'rgba(255,255,255,0.08)',
+          'stroke-width': '1',
+          'stroke-dasharray': '3 3',
+          class: 'connect-line',
+          'data-movie': m.id
+        });
+        svg.appendChild(line);
+      }
+    });
+  }
+
+  // ── Draw dots ──
+  const types = currentFilter === 'all'
+    ? ['external','internal','resolution']
+    : [currentFilter];
+
+  const baseR = currentFilter === 'all' ? 7 : 10;
+
+  MOVIES.forEach(m => {
+    types.forEach(type => {
+      const d = m[type];
+      const x = toX(d.S), y = toY(d.B);
+      const movieCol = d.colors[2] || d.colors[0]; // pick a mid-tone color
+      const typeCol = TYPE_COLOR[type];
+
+      // glow halo (always type color)
+      const glow = makeSVGEl('circle', {
+        cx:x, cy:y, r: baseR + 8,
+        fill: typeCol, opacity: '0.18',
+        class: 'dot-glow', 'data-movie': m.id, 'data-type': type,
+        style: 'transition: opacity 0.3s, r 0.3s; filter: blur(6px);'
+      });
+      svg.appendChild(glow);
+
+      // outer ring (type color = always visible)
+      const ring = makeSVGEl('circle', {
+        cx:x, cy:y, r: baseR,
+        fill: 'none',
+        stroke: typeCol,
+        'stroke-width': '2',
+        opacity: '0.9',
+        'pointer-events': 'none'
+      });
+      svg.appendChild(ring);
+
+      // main dot — type color fill so it's always visible
+      const circle = makeSVGEl('circle', {
+        cx:x, cy:y, r: baseR - 2,
+        fill: typeCol,
+        opacity: '0.75',
+        class: 'movie-dot',
+        'data-movie': m.id,
+        'data-type': type,
+        style: 'transition: r 0.35s cubic-bezier(0.34,1.56,0.64,1), opacity 0.3s ease;'
+      });
+      svg.appendChild(circle);
+
+      // inner movie color dot
+      const inner = makeSVGEl('circle', {
+        cx:x, cy:y, r: Math.max(baseR - 5, 2),
+        fill: movieCol,
+        opacity: '0.9',
+        'pointer-events': 'none'
+      });
+      svg.appendChild(inner);
+
+      // Invisible larger hit area
+      const hit = makeSVGEl('circle', {
+        cx:x, cy:y, r: baseR + 10,
+        fill: 'transparent',
+        class: 'dot-hit',
+        'data-movie': m.id, 'data-type': type,
+        style: 'cursor:pointer;'
+      });
+      svg.appendChild(hit);
+
+      // Year label (only in single-filter mode)
+      if (currentFilter !== 'all') {
+        const label = makeSVGEl('text', {
+          x: x, y: y - baseR - 5,
+          'text-anchor':'middle',
+          fill:'rgba(255,255,255,0.5)',
+          'font-size':'8',
+          'font-family':'Inter, sans-serif',
+          'font-weight':'500',
+          class: 'dot-label',
+          'data-movie': m.id,
+          'pointer-events': 'none'
+        });
+        label.textContent = m.year;
+        svg.appendChild(label);
+      }
+    });
+  });
+
+  // ── Animate entrance ──
+  const dots = svg.querySelectorAll('.movie-dot');
+  dots.forEach((d, i) => {
+    d.style.opacity = '0';
+    d.style.r = '0';
+    setTimeout(() => {
+      d.style.transition = 'opacity 0.4s ease, r 0.5s cubic-bezier(0.34,1.56,0.64,1)';
+      d.style.opacity = '1';
+      d.setAttribute('r', baseR);
+    }, i * 30 + 50);
+  });
+
+  // ── Hover events ──
+  svg.querySelectorAll('.dot-hit').forEach(hit => {
+    hit.addEventListener('mouseenter', (e) => {
+      const mId = parseInt(hit.dataset.movie);
+      const type = hit.dataset.type;
+      const movie = MOVIES.find(m => m.id === mId);
+
+      // highlight dots
+      svg.querySelectorAll('.movie-dot').forEach(d => {
+        d.style.opacity = parseInt(d.dataset.movie) === mId ? '1' : '0.15';
+      });
+      svg.querySelectorAll('.connect-line').forEach(l => {
+        l.style.opacity = l.dataset.movie === String(mId) ? '1' : '0.08';
+      });
+      svg.querySelectorAll('.dot-label').forEach(l => {
+        l.style.opacity = l.dataset.movie === String(mId) ? '1' : '0.1';
+      });
+      svg.querySelectorAll('.dot-glow').forEach(g => {
+        g.style.opacity = g.dataset.movie === String(mId) ? '0.35' : '0';
+      });
+
+      // scale up hovered dots
+      svg.querySelectorAll(`.movie-dot[data-movie="${mId}"]`).forEach(d => {
+        d.setAttribute('r', (baseR * 1.8).toFixed(1));
+        d.style.filter = 'url(#glow)';
+      });
+
+      showPopup(movie, type, e);
+    });
+
+    hit.addEventListener('mousemove', (e) => {
+      positionPopup(e);
+    });
+
+    hit.addEventListener('mouseleave', () => {
+      svg.querySelectorAll('.movie-dot').forEach(d => {
+        d.style.opacity = '1';
+        d.setAttribute('r', baseR);
+        d.style.filter = '';
+      });
+      svg.querySelectorAll('.connect-line').forEach(l => l.style.opacity = '1');
+      svg.querySelectorAll('.dot-label').forEach(l => l.style.opacity = '1');
+      svg.querySelectorAll('.dot-glow').forEach(g => g.style.opacity = '0.18');
+      hidePopup();
+    });
+
+    // ── Click → cinematic detail overlay ──
+    hit.addEventListener('click', (e) => {
+      const mId = parseInt(hit.dataset.movie);
+      const movie = MOVIES.find(m => m.id === mId);
+      hidePopup();
+      openDetailOverlay(movie, e.clientX, e.clientY);
+    });
+  });
+}
+
+/* ═══════════════════════════════════════
+   FLOATING POPUP
+═══════════════════════════════════════ */
+const ERA_CHIP_CLASS = { 1:'e1', 2:'e2', 3:'e3', 4:'e4' };
+const popup      = document.getElementById('popup');
+const popupImg   = document.getElementById('popup-poster-img');
+const popupMeta  = document.getElementById('popup-meta');
+const popupNar   = document.getElementById('popup-nar');
+
+let popupVisible = false;
+
+function showPopup(movie, activeType, e) {
+  const types = currentFilter === 'all'
+    ? ['external','internal','resolution']
+    : [currentFilter];
+
+  // Poster
+  const posterSrc = POSTER[movie.id] || '';
+  const posterEl  = document.getElementById('popup-poster');
+  if (posterSrc) {
+    posterEl.style.display = '';
+    popupImg.src = posterSrc;
+    popupImg.alt = movie.title;
+  } else {
+    posterEl.style.display = 'none';
+  }
+
+  // Meta
+  popupMeta.innerHTML = `
+    <div class="movie-year-era">
+      <span class="movie-year">${movie.year}</span>
+      <span class="era-chip ${ERA_CHIP_CLASS[movie.era]}">${ERA_LABELS[movie.era]}</span>
+    </div>
+    <div class="movie-title">${movie.title}</div>
+  `;
+
+  // Narrative rows
+  popupNar.innerHTML = types.map(type => {
+    const d = movie[type];
+    const descLines = d.desc.split('\n').map(l => `<p>${l}</p>`).join('');
+    const swatches  = d.colors.map(c => `<span style="background:${c}"></span>`).join('');
+    return `
+      <div class="nar-row">
+        <div class="nar-header">
+          <span class="nar-dot ${type}"></span>
+          <span class="nar-type ${type}">${TYPE_LABEL[type]}</span>
+          <span class="nar-bs">B ${d.B} · S ${d.S}</span>
+        </div>
+        <div class="nar-swatches">${swatches}</div>
+        <div class="nar-bars">
+          <div class="nar-bar-row">
+            <span class="nar-bar-label">명도</span>
+            <div class="nar-bar-track">
+              <div class="nar-bar-fill" style="width:${d.B}%;background:${TYPE_COLOR[type]}88"></div>
+            </div>
+            <span class="nar-bar-val">${d.B}</span>
+          </div>
+          <div class="nar-bar-row">
+            <span class="nar-bar-label">채도</span>
+            <div class="nar-bar-track">
+              <div class="nar-bar-fill" style="width:${d.S}%;background:${TYPE_COLOR[type]}"></div>
+            </div>
+            <span class="nar-bar-val">${d.S}</span>
+          </div>
+        </div>
+        <div class="nar-desc">${descLines}</div>
+      </div>`;
+  }).join('');
+
+  popupVisible = true;
+  popup.classList.add('visible');
+  positionPopup(e);
+}
+
+function positionPopup(e) {
+  if (!popupVisible) return;
+  const pw = popup.offsetWidth  || 300;
+  const ph = popup.offsetHeight || 400;
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const offset = 20;
+
+  let x = e.clientX + offset;
+  let y = e.clientY - ph / 2;
+
+  // flip left if too close to right edge
+  if (x + pw > vw - 10) x = e.clientX - pw - offset;
+  // clamp vertical
+  if (y < 8)           y = 8;
+  if (y + ph > vh - 8) y = vh - ph - 8;
+
+  popup.style.left = x + 'px';
+  popup.style.top  = y + 'px';
+}
+
+function hidePopup() {
+  popupVisible = false;
+  popup.classList.remove('visible');
+}
+
+/* ═══════════════════════════════════════
+   DETAIL OVERLAY (cinematic)
+═══════════════════════════════════════ */
+const overlay    = document.getElementById('detailOverlay');
+const doBack     = document.getElementById('doBack');
+const doHeroImg  = document.getElementById('doHeroImg');
+const doHeroColors = document.getElementById('doHeroColors');
+const doTitleBlock = document.getElementById('doTitleBlock');
+const doCards    = document.getElementById('doCards');
+
+let overlayOriginX = window.innerWidth  / 2;
+let overlayOriginY = window.innerHeight / 2;
+
+function openDetailOverlay(movie, cx, cy) {
+  overlayOriginX = cx;
+  overlayOriginY = cy;
+
+  // Only inline-set transform-origin; everything else via CSS class
+  overlay.style.transformOrigin = `${cx}px ${cy}px`;
+  overlay.style.display = 'block';
+  overlay.scrollTop = 0;
+  // Force browser to register the closed state before adding .open
+  overlay.getBoundingClientRect();
+
+  // Poster
+  const posterSrc = POSTER[movie.id] || '';
+  if (posterSrc) {
+    doHeroImg.src  = posterSrc;
+    doHeroImg.style.display = '';
+  } else {
+    doHeroImg.style.display = 'none';
+  }
+
+  // Hero colour glow
+  const heroColors = movie.external.colors.slice(0, 4);
+  doHeroColors.innerHTML = heroColors.map(c => `<span style="background:${c}"></span>`).join('');
+
+  // Title block
+  const eraClass = { 1:'e1', 2:'e2', 3:'e3', 4:'e4' }[movie.era];
+  doTitleBlock.innerHTML = `
+    <div class="do-era-row">
+      <span class="do-year">${movie.year}</span>
+      <span class="do-era-chip ${eraClass}">${ERA_LABELS[movie.era]}</span>
+    </div>
+    <div class="do-title">${movie.title}</div>
+  `;
+
+  // Narrative cards
+  const types = ['external','internal','resolution'];
+  doCards.innerHTML = types.map(type => {
+    const d = movie[type];
+    const typeCol = TYPE_COLOR[type];
+    const swatches = d.colors.map(c => `<span style="background:${c}"></span>`).join('');
+    const descLines = d.desc.split('\n').map(l => `<p>${l}</p>`).join('');
+    return `
+      <div class="do-card">
+        <div class="do-card-swatches">${swatches}</div>
+        <div class="do-card-body">
+          <div class="do-card-header">
+            <span class="do-card-dot ${type}"></span>
+            <span class="do-card-type ${type}">${TYPE_LABEL[type]}</span>
+            <span class="do-card-bs">B ${d.B} · S ${d.S}</span>
+          </div>
+          <div class="do-card-bars">
+            <div class="do-bar-row">
+              <span class="do-bar-label">명도</span>
+              <div class="do-bar-track">
+                <div class="do-bar-fill" style="background:${typeCol}88" data-w="${d.B}"></div>
+              </div>
+              <span class="do-bar-val">${d.B}</span>
+            </div>
+            <div class="do-bar-row">
+              <span class="do-bar-label">채도</span>
+              <div class="do-bar-track">
+                <div class="do-bar-fill" style="background:${typeCol}" data-w="${d.S}"></div>
+              </div>
+              <span class="do-bar-val">${d.S}</span>
+            </div>
+          </div>
+          <div class="do-card-desc">${descLines}</div>
+        </div>
+      </div>`;
+  }).join('');
+
+  // Trigger open — double rAF ensures browser paints the closed state first
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      overlay.classList.add('open');
+
+      // Animate bars after overlay settles
+      setTimeout(() => {
+        overlay.querySelectorAll('.do-bar-fill').forEach(bar => {
+          bar.style.width = bar.dataset.w + '%';
+        });
+      }, 500);
+    });
+  });
+}
+
+function closeDetailOverlay() {
+  // Reverse: shrink back to origin point
+  overlay.style.transformOrigin = `${overlayOriginX}px ${overlayOriginY}px`;
+  overlay.classList.remove('open');
+
+  const hideAfterTransition = (e) => {
+    if (e.propertyName === 'transform') {
+      overlay.style.display = 'none';
+      overlay.querySelectorAll('.do-bar-fill').forEach(b => b.style.width = '0');
+      overlay.removeEventListener('transitionend', hideAfterTransition);
+    }
+  };
+  overlay.addEventListener('transitionend', hideAfterTransition);
+}
+
+doBack.addEventListener('click', closeDetailOverlay);
+
+// Close on Escape key
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && overlay.classList.contains('open')) closeDetailOverlay();
+});
+
+/* ═══════════════════════════════════════
+   FILTER CHANGE
+═══════════════════════════════════════ */
+document.querySelectorAll('input[name="nar"]').forEach(r => {
+  r.addEventListener('change', () => {
+    currentFilter = r.value;
+    hidePopup();
+    buildPlot();
+  });
+});
+
+/* ═══════════════════════════════════════
+   INIT + RESIZE
+═══════════════════════════════════════ */
+let resizeTimer;
+window.addEventListener('resize', () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(buildPlot, 100);
+});
+
+// Use ResizeObserver for reliable initial sizing
+const ro = new ResizeObserver(() => {
+  if (svg.getBoundingClientRect().width > 50) {
+    ro.disconnect();
+    buildPlot();
+  }
+});
+ro.observe(svg.parentElement);
+</script>
+</body>
+</html>
