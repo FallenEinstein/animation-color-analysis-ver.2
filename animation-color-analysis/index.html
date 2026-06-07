@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Animation Studio Color Analysis</title>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700;900&family=Inter:wght@300;400;600;800&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --disney: #1a56db;
+      --disney-gold: #f5c518;
+      --ghibli: #4a9e6b;
+      --ghibli-sky: #87ceeb;
+      --pixar: #e63946;
+      --pixar-yellow: #ffd166;
+      --dreamworks: #7b2d8b;
+      --dreamworks-silver: #c0c8d8;
+      --dark: #07080f;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: 'Inter', 'Noto Sans KR', sans-serif;
+      background: var(--dark);
+      color: #fff;
+      overflow-x: hidden;
+      min-height: 100vh;
+    }
+
+    #bg-canvas {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    /* ── Grain ── */
+    body::after {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .hero {
+      position: relative;
+      z-index: 2;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 3rem 2rem 5rem;
+      gap: 3.5rem;
+    }
+
+    /* ── Eyebrow ── */
+    .eyebrow {
+      font-size: 0.68rem;
+      letter-spacing: 0.28em;
+      text-transform: uppercase;
+      color: rgba(255,255,255,0.28);
+      font-weight: 400;
+      text-align: center;
+    }
+
+    /* ── Title ── */
+    .main-title {
+      font-size: clamp(1.8rem, 4.5vw, 3.2rem);
+      font-weight: 900;
+      line-height: 1.2;
+      letter-spacing: -0.03em;
+      text-align: center;
+      background: linear-gradient(120deg,
+        #fff 0%, var(--disney-gold) 22%, var(--ghibli-sky) 44%,
+        var(--pixar-yellow) 66%, var(--dreamworks-silver) 88%, #fff 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      background-size: 300%;
+      animation: shimmer 9s ease-in-out infinite;
+    }
+
+    @keyframes shimmer {
+      0%, 100% { background-position: 0% 50%; }
+      50%       { background-position: 100% 50%; }
+    }
+
+    /* ── Filters ── */
+    .filter-group {
+      display: flex;
+      gap: 0.55rem;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .filter-btn { position: relative; cursor: pointer; user-select: none; }
+    .filter-btn input[type="radio"] { display: none; }
+
+    .pill {
+      display: flex; align-items: center; gap: 0.5rem;
+      padding: 0.55rem 1.35rem;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.08);
+      background: rgba(255,255,255,0.04);
+      font-size: 0.82rem;
+      font-weight: 500;
+      color: rgba(255,255,255,0.45);
+      transition: all 0.25s ease;
+      backdrop-filter: blur(10px);
+      white-space: nowrap;
+      letter-spacing: 0.01em;
+    }
+
+    .dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: currentColor; opacity: 0.45;
+      transition: all 0.25s;
+      flex-shrink: 0;
+    }
+
+    .filter-btn:hover .pill { color: #fff; border-color: rgba(255,255,255,0.22); background: rgba(255,255,255,0.08); }
+    .filter-btn input:checked + .pill { color: #fff; border-color: rgba(255,255,255,0.35); background: rgba(255,255,255,0.1); }
+
+    .filter-btn[data-val="external"]   input:checked + .pill { border-color: var(--pixar); box-shadow: 0 0 18px rgba(230,57,70,0.2); color: #ff8a93; }
+    .filter-btn[data-val="internal"]   input:checked + .pill { border-color: var(--ghibli); box-shadow: 0 0 18px rgba(74,158,107,0.2); color: #7fd9a0; }
+    .filter-btn[data-val="resolution"] input:checked + .pill { border-color: var(--disney); box-shadow: 0 0 18px rgba(26,86,219,0.2); color: #7ab8ff; }
+
+    .filter-btn[data-val="external"]   input:checked + .pill .dot { background: var(--pixar); opacity: 1; box-shadow: 0 0 8px var(--pixar); }
+    .filter-btn[data-val="internal"]   input:checked + .pill .dot { background: var(--ghibli); opacity: 1; box-shadow: 0 0 8px var(--ghibli); }
+    .filter-btn[data-val="resolution"] input:checked + .pill .dot { background: var(--disney); opacity: 1; box-shadow: 0 0 8px var(--disney); }
+
+    /* ── Studio cards ── */
+    .studios-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 1.1rem;
+      width: 100%;
+      max-width: 760px;
+    }
+
+    @media (min-width: 640px) {
+      .studios-grid { grid-template-columns: repeat(4, 1fr); gap: 1.4rem; }
+    }
+
+    .studio-card {
+      position: relative;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 0.9rem;
+      padding: 2.2rem 1rem 1.6rem;
+      border-radius: 1.6rem;
+      border: 1px solid rgba(255,255,255,0.07);
+      background: rgba(255,255,255,0.03);
+      cursor: pointer;
+      text-decoration: none; color: inherit;
+      backdrop-filter: blur(18px);
+      overflow: hidden;
+      transition:
+        transform 0.5s cubic-bezier(0.34,1.56,0.64,1),
+        box-shadow 0.4s ease,
+        border-color 0.3s;
+    }
+
+    /* colour orb */
+    .studio-card::before {
+      content: '';
+      position: absolute;
+      width: 130px; height: 130px;
+      border-radius: 50%;
+      opacity: 0;
+      transition: opacity 0.4s, transform 0.5s;
+      filter: blur(44px);
+      transform: translate(-50%,-50%) scale(0.5);
+      top: 50%; left: 50%;
+      pointer-events: none;
+    }
+
+    .studio-card[data-studio="disney"]::before     { background: var(--disney); }
+    .studio-card[data-studio="ghibli"]::before     { background: var(--ghibli); }
+    .studio-card[data-studio="pixar"]::before      { background: var(--pixar); }
+    .studio-card[data-studio="dreamworks"]::before { background: var(--dreamworks); }
+
+    .studio-card:hover::before { opacity: 0.4; transform: translate(-50%,-50%) scale(1.3); }
+
+    .studio-card[data-studio="disney"]:hover     { border-color: rgba(26,86,219,0.45); box-shadow: 0 22px 65px rgba(26,86,219,0.18); }
+    .studio-card[data-studio="ghibli"]:hover     { border-color: rgba(74,158,107,0.45); box-shadow: 0 22px 65px rgba(74,158,107,0.18); }
+    .studio-card[data-studio="pixar"]:hover      { border-color: rgba(230,57,70,0.45); box-shadow: 0 22px 65px rgba(230,57,70,0.18); }
+    .studio-card[data-studio="dreamworks"]:hover { border-color: rgba(123,45,139,0.45); box-shadow: 0 22px 65px rgba(123,45,139,0.18); }
+
+    .studio-card:hover { transform: translateY(-10px) scale(1.03); }
+    .studio-card:hover .logo-img { transform: scale(1.08); opacity: 1; }
+
+    .logo-wrap { position: relative; z-index: 1; width: 100%; display: flex; align-items: center; justify-content: center; }
+
+    .logo-img {
+      width: 100%; max-width: 120px; height: auto;
+      object-fit: contain;
+      filter: brightness(0) invert(1);
+      opacity: 0.7;
+      transition: opacity 0.3s, transform 0.45s;
+    }
+
+    .studio-card[data-studio="disney"]:hover     .logo-img { filter: brightness(0) invert(1) drop-shadow(0 0 10px rgba(100,160,255,0.9)); }
+    .studio-card[data-studio="ghibli"]:hover     .logo-img { filter: brightness(0) invert(1) drop-shadow(0 0 10px rgba(100,220,150,0.9)); }
+    .studio-card[data-studio="pixar"]:hover      .logo-img { filter: brightness(0) invert(1) drop-shadow(0 0 10px rgba(255,120,130,0.9)); }
+    .studio-card[data-studio="dreamworks"]:hover .logo-img { filter: brightness(0) invert(1) drop-shadow(0 0 10px rgba(180,130,230,0.9)); }
+
+    .studio-label {
+      position: relative; z-index: 1;
+      font-size: 0.65rem; letter-spacing: 0.17em;
+      text-transform: uppercase;
+      color: rgba(255,255,255,0.28);
+      font-weight: 500;
+      transition: color 0.3s;
+    }
+    .studio-card:hover .studio-label { color: rgba(255,255,255,0.65); }
+
+    /* floating animations */
+    .studio-card:nth-child(1) { animation: fl1 6s   ease-in-out infinite 0s; }
+    .studio-card:nth-child(2) { animation: fl2 7s   ease-in-out infinite 0.5s; }
+    .studio-card:nth-child(3) { animation: fl1 5.5s ease-in-out infinite 1s; }
+    .studio-card:nth-child(4) { animation: fl2 6.5s ease-in-out infinite 1.5s; }
+
+    @keyframes fl1 { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-13px)} }
+    @keyframes fl2 { 0%,100%{transform:translateY(-6px)} 50%{transform:translateY(7px)} }
+    .studio-card:hover { animation-play-state: paused; }
+
+    /* ── Scroll indicator ── */
+    .scroll-hint {
+      display: flex; flex-direction: column; align-items: center; gap: 0.5rem;
+      opacity: 0.22; animation: hint 2.8s ease-in-out infinite;
+    }
+    .scroll-hint span { font-size: 0.62rem; letter-spacing: 0.22em; text-transform: uppercase; }
+    .scroll-hint svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 2; }
+
+    @keyframes hint { 0%,100%{opacity:0.22;transform:translateY(0)} 50%{opacity:0.5;transform:translateY(5px)} }
+
+    /* ── Bottom colour strip ── */
+    .colour-strip {
+      position: fixed; bottom: 0; left: 0; right: 0;
+      height: 3px; display: flex; z-index: 10;
+    }
+    .colour-strip span { flex: 1; }
+  </style>
+</head>
+<body>
+
+<canvas id="bg-canvas"></canvas>
+<div class="colour-strip" id="strip"></div>
+
+<main class="hero">
+  <p class="eyebrow">Color Analysis · 78 Films · 4 Studios</p>
+
+  <h1 class="main-title">애니메이션 제작사마다<br>색감의 차이가 있을까?</h1>
+
+  <div class="studios-grid">
+    <a class="studio-card" data-studio="pixar" href="pixar.html">
+      <div class="logo-wrap"><img class="logo-img" src="메인 img/픽사.svg" alt="Pixar"></div>
+      <span class="studio-label">Pixar</span>
+    </a>
+    <a class="studio-card" data-studio="ghibli" href="#">
+      <div class="logo-wrap"><img class="logo-img" src="메인 img/지브리.svg" alt="Ghibli"></div>
+      <span class="studio-label">Studio Ghibli</span>
+    </a>
+    <a class="studio-card" data-studio="disney" href="#">
+      <div class="logo-wrap"><img class="logo-img" src="메인 img/디즈니.svg" alt="Disney"></div>
+      <span class="studio-label">Disney</span>
+    </a>
+    <a class="studio-card" data-studio="dreamworks" href="#">
+      <div class="logo-wrap"><img class="logo-img" src="메인 img/드림웍스.svg" alt="DreamWorks"></div>
+      <span class="studio-label">DreamWorks</span>
+    </a>
+  </div>
+
+  <div class="scroll-hint">
+    <span>Scroll</span>
+    <svg viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
+  </div>
+</main>
+
+<script>
+/* ── Canvas background ── */
+const cv = document.getElementById('bg-canvas');
+const cx = cv.getContext('2d');
+let W, H;
+
+const ORBS = [
+  {x:.15,y:.2, r:.38,c:[26,86,219],  vx:.00008, vy:.00006},
+  {x:.8, y:.65,r:.32,c:[74,158,107], vx:-.00007,vy:.00008},
+  {x:.5, y:.88,r:.28,c:[230,57,70],  vx:.00005, vy:-.00009},
+  {x:.9, y:.12,r:.3, c:[123,45,139], vx:-.00006,vy:.00007},
+  {x:.4, y:.4, r:.2, c:[245,197,24], vx:.00009, vy:.00005},
+];
+
+const PARTICLES = Array.from({length:55},()=>({
+  x:Math.random(), y:Math.random(),
+  sz:Math.random()*1.4+0.4,
+  sp:Math.random()*.00014+.00004,
+  c:[[26,86,219],[74,158,107],[230,57,70],[123,45,139],[245,197,24]][Math.floor(Math.random()*5)],
+  op:Math.random()*.35+.08
+}));
+
+function resize(){ W=cv.width=innerWidth; H=cv.height=innerHeight; }
+window.addEventListener('resize',resize); resize();
+
+(function loop(){
+  cx.clearRect(0,0,W,H);
+  cx.fillStyle='#07080f'; cx.fillRect(0,0,W,H);
+  ORBS.forEach(o=>{
+    o.x+=o.vx; o.y+=o.vy;
+    if(o.x<-.2||o.x>1.2)o.vx*=-1;
+    if(o.y<-.2||o.y>1.2)o.vy*=-1;
+    const px=o.x*W,py=o.y*H,pr=o.r*Math.min(W,H);
+    const g=cx.createRadialGradient(px,py,0,px,py,pr);
+    g.addColorStop(0,`rgba(${o.c},0.17)`);
+    g.addColorStop(.5,`rgba(${o.c},0.06)`);
+    g.addColorStop(1,`rgba(${o.c},0)`);
+    cx.fillStyle=g; cx.beginPath(); cx.arc(px,py,pr,0,Math.PI*2); cx.fill();
+  });
+  PARTICLES.forEach(p=>{
+    p.y-=p.sp; if(p.y<-.02){p.y=1.02;p.x=Math.random();}
+    cx.fillStyle=`rgba(${p.c},${p.op})`;
+    cx.beginPath(); cx.arc(p.x*W,p.y*H,p.sz,0,Math.PI*2); cx.fill();
+  });
+  requestAnimationFrame(loop);
+})();
+
+/* ── Colour strip ── */
+const stripColors=['#1a56db','#f5c518','#4a9e6b','#87ceeb','#e63946','#ffd166','#7b2d8b','#c0c8d8'];
+const strip=document.getElementById('strip');
+stripColors.forEach(c=>{ const s=document.createElement('span'); s.style.background=c; strip.appendChild(s); });
+
+/* ── Mouse parallax ── */
+const cards=[...document.querySelectorAll('.studio-card')];
+document.addEventListener('mousemove',e=>{
+  const mx=(e.clientX/innerWidth-.5)*2;
+  const my=(e.clientY/innerHeight-.5)*2;
+  cards.forEach((card,i)=>{
+    if(!card.matches(':hover')){
+      const d=i%2===0?1:-1;
+      card.style.transform=`translate(${mx*6*d}px,${my*5*d}px)`;
+    }
+  });
+});
+</script>
+</body>
+</html>
